@@ -4,10 +4,11 @@ import { Service } from './service.js'
 import { types } from './questions.js'
 import { listModels } from './providers.js'
 import { searchWeb } from './search.js'
+import pkg from '../package.json' with { type:'json' }
 
 const store = new Store()
 const service = new Service(store)
-const serverInfo = { name:'ocs-local-ai', version:'1.0.0' }
+const serverInfo = { name:pkg.name, version:pkg.version }
 const capabilities = { tools:{} }
 const modern = '2026-07-28'
 const legacy = ['2025-11-25','2025-06-18','2025-03-26','2024-11-05']

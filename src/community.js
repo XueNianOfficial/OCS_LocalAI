@@ -2,14 +2,25 @@ import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { entryKey, serializeEntry } from './bank-review.js'
+import { identity } from './questions.js'
 
 const bankDir = join(import.meta.dirname, '..', 'question-bank')
-const limit = 64 * 1024
+export const entryLimit = 64 * 1024
+export const entryName = /^[a-f0-9]{64}\.json$/
+
+export function parseCommunity(body, name) {
+  if (!entryName.test(name) || !body.length || body.length>entryLimit) throw Error('题库文件无效')
+  const entry = JSON.parse(body.toString('utf8'))
+  if (!body.equals(Buffer.from(serializeEntry(entry))) || name !== entryKey(entry) + '.json') {
+    throw Error('题库文件不符合提交格式')
+  }
+  return { entry, digest:createHash('sha256').update(body).digest('hex') }
+}
 
 function readEntry(path, name) {
-  if (!/^[a-f0-9]{64}\.json$/.test(name)) throw Error('题库文件名无效')
+  if (!entryName.test(name)) throw Error('题库文件名无效')
   const stat = lstatSync(path)
-  if (!stat.isFile() || stat.size < 1 || stat.size > limit) throw Error('题库文件无效')
+  if (!stat.isFile() || stat.size < 1 || stat.size > entryLimit) throw Error('题库文件无效')
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
   try {
     // Check the opened file too, and bound the read even if it grows.
@@ -17,15 +28,32 @@ function readEntry(path, name) {
     if (!file.isFile() || file.ino !== stat.ino || file.dev !== stat.dev) throw Error('题库文件已改变')
     const bytes = Buffer.alloc(stat.size + 1)
     if (readSync(fd, bytes, 0, bytes.length, 0) !== stat.size) throw Error('题库文件长度异常')
-    const body = bytes.subarray(0, stat.size)
-    const entry = JSON.parse(body.toString('utf8'))
-    if (!body.equals(Buffer.from(serializeEntry(entry))) || name !== entryKey(entry) + '.json') {
-      throw Error('题库文件不符合提交格式')
-    }
-    return { entry, digest:createHash('sha256').update(body).digest('hex') }
+    return parseCommunity(bytes.subarray(0, stat.size), name)
   } finally {
     closeSync(fd)
   }
+}
+
+// Both paths apply inside a single SQLite transaction. Never replace a row
+// while it is awaiting submission, including blocked and retryable entries.
+export function applyCommunity(store, name, {entry,digest}, blob) {
+  const key='community/'+name
+  const remote='community-blob/'+name
+  if (!blob && store.get(remote)) return false // An old bundled copy must not roll back an online version.
+  if (store.get(key)===digest) {
+    if (blob) store.set(remote,blob)
+    return false // Keep a locally deleted revision deleted.
+  }
+  const existing=store.match(entry)
+  if (existing && !['ai','community'].includes(existing.origin)) return false
+  const protectedRow=store.db.prepare(`SELECT 1 FROM bank b LEFT JOIN submissions s ON s.bank_id=b.id
+    WHERE b.fingerprint=? AND b.type=? AND (s.id IS NOT NULL OR json_extract(b.body,'$.origin') IN ('manual','example'))`)
+    .get(identity(entry),entry.type)
+  if (protectedRow) return false
+  store.write({...entry,origin:'community'})
+  store.set(key,digest)
+  if (blob) store.set(remote,blob)
+  return true
 }
 
 export function syncCommunity(store, dir = bankDir) {
@@ -44,18 +72,7 @@ export function syncCommunity(store, dir = bankDir) {
     let file
     try { file = readEntry(join(dir, name), name) }
     catch { counts.invalid++; continue }
-    const key = 'community/' + name
-    const { entry, digest } = file
-    // A local deletion leaves the digest behind. Only a new version of
-    // this question will become eligible to import again.
-    const apply = () => {
-      if (store.get(key) === digest) return false
-      const existing = store.match(entry)
-      if (existing && !['ai', 'community'].includes(existing.origin)) return false
-      store.write({ ...entry, origin:'community' })
-      store.set(key, digest)
-      return true
-    }
+    const apply = () => applyCommunity(store,name,file)
     const imported = store.db.isTransaction ? apply() : store.transaction(apply)
     if (imported) counts.imported++
     else counts.skipped++

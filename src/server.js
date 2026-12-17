@@ -11,9 +11,11 @@ import { searchWeb } from './search.js'
 import { examples } from './questions.js'
 import * as github from './github.js'
 import { Submissions } from './submissions.js'
+import { CommunityUpdates } from './updates.js'
+import pkg from '../package.json' with { type:'json' }
 
 const assets = new Map(Object.entries({
-  '/index.html':'text/html', '/app.js':'text/javascript', '/style.css':'text/css',
+  '/index.html':'text/html', '/app.js':'text/javascript', '/style.css':'text/css', '/setup.js':'text/javascript',
   '/logo.svg':'image/svg+xml', '/stack.svg':'image/svg+xml', '/icons.js':'text/javascript'
 }).map(([file, type]) => [file,{type, body:readFileSync(join(import.meta.dirname,'../public',file))}]))
 const allowed = (a,b) => typeof a === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -35,9 +37,22 @@ async function read(req, max=256*1024) {
   return data
 }
 
-export function makeServer(store, remote=github) {
+function updateSettings(input) {
+  if (typeof input?.enabled!=='boolean' || ![6,24,72,168].includes(input.intervalHours)) {
+    throw Error('请选择有效的题库更新方式和频率')
+  }
+  return {enabled:input.enabled,intervalHours:input.intervalHours}
+}
+
+export function makeServer(store, remote=github, updates=new CommunityUpdates(store)) {
   const service = new Service(store)
   const sync = new Submissions(store, remote)
+  const tick = () => updates.tick().catch(()=>{/* Details are available in the update panel. */})
+  const configureUpdates = input => {
+    updates.configure(input)
+    if (input.enabled) tick()
+    return updates.status()
+  }
   const server = createServer(async (req,res) => {
     const port = server.address().port
     const origin = 'http://127.0.0.1:'+port
@@ -74,11 +89,12 @@ export function makeServer(store, remote=github) {
         res.setHeader('Content-Type',asset.type+'; charset=utf-8')
         return res.end(asset.body)
       }
-      if (path==='/health' && (get || head)) return json({ok:true,name:'ocs-local-ai'})
+      if (path==='/health' && (get || head)) return json({ok:true,name:pkg.name,version:pkg.version})
       if (req.headers['x-local-ui']!=='1') return json({error:'请从本地控制台访问'},403)
       const query = Object.fromEntries(searchParams)
       if (get && path === '/api/state') {
         return json({origin,model:store.profiles('model'),search:store.profiles('search'),stats:store.stats(),sync:sync.config,
+          version:pkg.version,onboarded:!!store.get('onboarded'),updates:updates.status(),
           recent:store.list('history',{limit:4}).items, examples:examples.map(({title,options,type})=>({title,options,type}))})
       }
       if (get && path === '/api/integrations') {
@@ -92,6 +108,7 @@ export function makeServer(store, remote=github) {
       }
       if (get && ['/api/bank','/api/history'].includes(path)) return json(store.list(path.slice(5),query))
       if (get && path==='/api/submissions') return json(sync.status())
+      if (get && path==='/api/updates') return json(updates.status())
       if (req.method==='DELETE') {
         const job = /^\/api\/submissions\/(\d+)$/.exec(path)
         if (job) return json(sync.cancel(Number(job[1])))
@@ -101,6 +118,21 @@ export function makeServer(store, remote=github) {
       }
       if (!post) return json({error:'找不到接口'},404)
       const body = await read(req,path==='/api/bank/import'?8*1024*1024:undefined)
+      if (path==='/api/updates/check') return json(await updates.check())
+      if (path==='/api/updates/config') return json(configureUpdates(updateSettings(body)))
+      if (path==='/api/onboarding') {
+        if (body.skip!==true) {
+          const settings=updateSettings(body.updates)
+          if (body.sync!==undefined) {
+            if (typeof body.sync?.enabled!=='boolean' ||
+                (body.sync.enabled && typeof body.sync.includeAI!=='boolean')) throw Error('请选择有效的投稿范围')
+            await sync.configure(body.sync)
+          }
+          configureUpdates(settings)
+        }
+        store.set('onboarded',true)
+        return json({onboarded:true,updates:updates.status(),sync:sync.config})
+      }
       if (path==='/api/submissions/check') return json(await remote.checkRepo(body.repo))
       if (path==='/api/submissions/config') return json(await sync.configure(body))
       if (path==='/api/submissions/flush') return json({result:await sync.flush(true)})
@@ -141,7 +173,14 @@ export function makeServer(store, remote=github) {
   server.requestTimeout = 30000
   const timer=setInterval(()=>sync.flush().catch(()=>{/* The queue stores retry details for the UI. */}),15000)
   timer.unref()
-  server.once('close',()=>clearInterval(timer))
+  const updateTimer=setInterval(tick,60000)
+  updateTimer.unref()
+  server.once('listening',tick)
+  server.once('close',()=>{
+    clearInterval(timer)
+    clearInterval(updateTimer)
+    updates.close()
+  })
   return server
 }
 
@@ -171,7 +210,7 @@ if (import.meta.main) {
     process.exitCode=1
   })
   server.listen(port,'127.0.0.1',()=>{
-    console.log('题栈 · OCS Local AI  '+url+'   Ctrl+C 停止服务')
+    console.log('题栈 · OCS Local AI v'+pkg.version+'  '+url+'   Ctrl+C 停止服务')
     open()
   })
 }
