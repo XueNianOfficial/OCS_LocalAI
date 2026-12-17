@@ -4,18 +4,30 @@
 
 题栈是给 [OCS Desktop](https://github.com/ocsjs/ocs-desktop) 和 AI 客户端使用的本地题库。它先查 SQLite，未命中时可调用本机或云端模型，并按需检索网页。浏览器控制台、OCS 和 MCP 共用题库、供应商设置与搜题记录。
 
+## 下载与启动
+
+从 [GitHub Releases](https://github.com/XueNianOfficial/OCS_LocalAI/releases/latest) 下载并完整解压到有写入权限的目录。
+
+| 文件 | 使用方式 |
+| --- | --- |
+| `*-win-x64.zip` | Windows x64 免安装版，内置 Node.js，双击 `start.cmd` |
+| `*-portable.zip` | Windows、macOS 或 Linux，需 [Node.js](https://nodejs.org/zh-cn/download) 24.2.0 或更高版本，在解压目录执行 `node src/server.js` |
+| `SHA256SUMS.txt` | 压缩包校验值，Windows 可用 `Get-FileHash 文件名.zip` 核对 |
+
+项目只使用 Node.js 内置模块。也可以从源码启动，无需安装依赖或构建前端。
+
 ```sh
 git clone https://github.com/XueNianOfficial/OCS_LocalAI.git
 cd OCS_LocalAI
 npm start
 ```
 
-也可[下载主分支 ZIP](https://github.com/XueNianOfficial/OCS_LocalAI/archive/refs/heads/main.zip)，解压后运行。
+**升级时**先停止服务并退出相关 MCP 进程，备份整个 `data` 目录。把新版解压到新目录，复制原来的 `data` 到新版程序目录，再启动。如果设置了 `OCS_DATA_DIR`，请继续使用原路径。更换安装路径后，请在「接入管理」重新复制 MCP 配置。
 
 ## 首次启动
 
-1. 安装 [Node.js](https://nodejs.org/zh-cn/download) **24.2.0 或更高版本**。项目只用 Node.js 内置模块，无需安装依赖或构建前端。
-2. Windows 双击 `start.cmd` 会自动打开控制台。也可以在项目目录执行 `npm start`，然后访问 [http://127.0.0.1:3721](http://127.0.0.1:3721)。
+1. 打开[本地控制台](http://127.0.0.1:3721)。向导首先询问是否自动拉取社区题目。全新安装预选每天检查，保存后才会联网，无需 GitHub 登录。
+2. 单独选择投稿范围。新安装默认关闭，也可仅投稿手动维护的题目，或额外包含 AI 新题。开启前请阅读下方[投稿说明](#自动投稿与-github-审核)。跳过或按 `Esc` 会保留现有设置，新库跳过后不拉取、不投稿。以后可在「题库更新」或「使用指南」重新打开向导。
 3. 在[搜题工作台](http://127.0.0.1:3721/#home)试试下方单选题。新题库预置了四道示例，这道题应从本地返回 **队列**，无需配置模型或联网。
 
 ```text
@@ -70,6 +82,12 @@ D. 图
 
 首次连接可以让 AI 执行“用 search_bank 查找先进先出”。只授权受信任的客户端访问题库。`web: false` 仅关闭本次答题的网页检索，未命中时仍会调用已配置的模型。
 
+## 社区题库更新
+
+在[题库更新](http://127.0.0.1:3721/#updates)选择每 6 小时、每天、每 3 天或每周检查。启用后先检查一次，之后由运行中的 HTTP 服务按计划执行。错过检查会在下次启动时补查。网络失败后约一小时重试，也可随时点击「立即检查」。只运行 MCP 不会启动定时更新。
+
+程序匿名读取本项目 `main` 分支的 `question-bank` 目录，仅下载有变动的题目文件，校验文件大小、Git 对象哈希和题目格式。未合并的 PR 不会出现在更新里。更新可能替换 AI 缓存和旧社区答案，保留人工修订、示例和待投稿的题目。下载不会上传数据、触发投稿或升级程序。
+
 ## 自动投稿与 GitHub 审核
 
 新安装默认关闭投稿。若要分享自己有权发布的题目，请安装 [GitHub CLI](https://cli.github.com/)，在终端执行 `gh auth login` 登录 github.com。没有上游写入权限时，先把本项目 [Fork 到个人账号](https://github.com/XueNianOfficial/OCS_LocalAI/fork)，保留同名仓库。
@@ -81,7 +99,7 @@ D. 图
 
 提交走独立分支和 PR，GitHub Actions 会在 [Checks](https://github.com/XueNianOfficial/OCS_LocalAI/actions/workflows/question-bank.yml) 显示审核结果。规则检查文件名、JSON、题型、选项、答案以及常见敏感信息，无法保证所有隐私都被识别，也不验证事实真伪。合并由维护者决定。相同批次复用已有 PR，已关闭的 PR 不会自动重开。
 
-合并后执行 `git pull --ff-only`，重启服务即可加载最新社区题库。手动校正优先于社区题目。详情见[投稿指南](CONTRIBUTING.md)。
+合并后可在「题库更新」立即拉取。详情见[投稿指南](CONTRIBUTING.md)。
 
 ## 导入与备份
 
@@ -115,4 +133,4 @@ D. 图
 | 联网检索失败 | DuckDuckGo 可能要求验证码，可切换搜索源。SearXNG 返回 403 时检查 [`search.formats` 是否启用 `json`](https://docs.searxng.org/dev/search_api.html) |
 | MCP 搜不到已有题目 | 检查客户端的脚本绝对路径和 `OCS_DATA_DIR`，确认控制台与 MCP 使用同一个数据库 |
 
-在项目目录运行 `npm test` 可检查题型处理、OCS 适配、供应商和搜索接口、HTTP 服务与 MCP 通信。测试使用本地模拟服务及隔离数据库，无需真实 API Key。
+在源码目录运行 `npm test` 可检查题型处理、OCS 适配、供应商和搜索接口、HTTP 服务、MCP、首次设置及题库同步。测试使用本地模拟服务及隔离数据库，无需真实 API Key。发布包构建方式见[打包说明](https://github.com/XueNianOfficial/OCS_LocalAI/blob/main/docs/packaging.md)。

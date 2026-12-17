@@ -1,7 +1,8 @@
 import {icon as i} from './icons.js'
+import {openSetup,updatesPage,updateSummary} from './setup.js'
 const $ = s=>document.querySelector(s)
 const e = x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const pages={home:'搜题工作台',bank:'本地题库',history:'搜题记录',model:'模型服务',web:'联网搜索',integrations:'接入管理',submissions:'题库投稿'}
+const pages={home:'搜题工作台',bank:'本地题库',history:'搜题记录',model:'模型服务',web:'联网搜索',integrations:'接入管理',updates:'题库更新',submissions:'题库投稿'}
 const types={unknown:'自动识别',single:'单选题',multiple:'多选题',judgement:'判断题',completion:'填空题',short:'简答题'}
 const clients={web:'工作台',mcp:'MCP',ocs:'OCS'}
 const strip = x=>x.replace(/^https?:\/\//,'')
@@ -50,12 +51,12 @@ $('#menu').innerHTML=i('menu',19)
 $('#help').innerHTML=i('help',17)+'使用指南'
 
 function serviceStatus() {
-  $('#service').innerHTML=`<div class="server-card"><div class="status ${online?'':'offline'}"><b></b>${online?'本地服务运行中':'本地服务已断开'}</div><div class="endpoint"><span>${strip(state.origin)}</span><button class="icon" data-act="copy-origin" title="复制服务地址" aria-label="复制服务地址">${i('copy',14)}</button></div></div><div class="version">OCS Local AI <span>v1.0.0</span></div>`
+  $('#service').innerHTML=`<div class="server-card"><div class="status ${online?'':'offline'}"><b></b>${online?'本地服务运行中':'本地服务已断开'}</div><div class="endpoint"><span>${strip(state.origin)}</span><button class="icon" data-act="copy-origin" title="复制服务地址" aria-label="复制服务地址">${i('copy',14)}</button></div></div><div class="version">OCS Local AI <span>v${e(state.version)}</span></div>`
 }
 function chrome() {
   const nav=(k)=>`<a href="#${k}" ${page===k?'aria-current="page"':''}>${i(k,19)}${pages[k]}${k==='bank'?`<small>${state.stats.bank}</small>`:''}</a>`
   const groups=['工作空间','服务配置']
-  $('#nav').innerHTML=`<h3>${groups[0]}</h3>${['home','bank','history'].map(nav).join('')}<h3>${groups[1]}</h3>${['model','web','integrations','submissions'].map(nav).join('')}`
+  $('#nav').innerHTML=`<h3>${groups[0]}</h3>${['home','bank','history'].map(nav).join('')}<h3>${groups[1]}</h3>${['model','web','integrations','updates','submissions'].map(nav).join('')}`
   $('#crumbs').innerHTML=`<span>${groups[Object.keys(pages).indexOf(page)<3?0:1]}</span>${i('right',14)}<b>${pages[page]}</b>`
   serviceStatus()
   document.title=pages[page]+' · 题栈'
@@ -302,7 +303,8 @@ function help() {
   modal('使用指南',`<div class="guide"><h4>快速试用</h4><p>在工作台点击「填入示例」，再点击「开始搜题」。内置示例可以离线使用。粘贴选择题时，请将每个选项单独放一行，以 A.、B. 等开头。</p>
     <h4>接入模型和搜索</h4><p>前往<a href="#model" data-act="close">模型服务</a>，选择供应商，按需输入密钥，获取模型并保存。可选的<a href="#web" data-act="close">联网搜索</a>会将题干发送给搜索服务。</p>
     <h4>保存与校对</h4><p>AI 答案会自动写入本地题库。模型可能出错，请在<a data-act="close" href="#bank">本地题库</a>中检查与修正。仅支持文本题目。</p>
-    <h4>其他客户端</h4><p>在<a href="#integrations" data-act="close">接入管理</a>复制 OCS 或 MCP 配置。请遵守课程和平台的使用规则。</p></div>`)
+    <h4>其他客户端</h4><p>在<a href="#integrations" data-act="close">接入管理</a>复制 OCS 或 MCP 配置。请遵守课程和平台的使用规则。</p></div>
+    <div class="buttons">${btn('setup','重新打开设置向导','spark')}</div>`)
 }
 
 function queueView({counts,rows,last,running}) {
@@ -367,6 +369,30 @@ async function syncAction(action,id) {
   }
 }
 
+function showSetup() {
+  dialog.close()
+  openSetup(state,{api,escape:e,done:(response,goModel,skip)=>{
+    Object.assign(state,response)
+    toast(skip?'已保留原有设置':'初始设置已保存')
+    if (goModel && page!=='model') location.hash='model'
+    else route()
+  }})
+}
+function showUpdateStatus(status) {
+  state.updates=status
+  if ($('#pull-result')) $('#pull-result').innerHTML=updateSummary(status,e)
+}
+async function pullNow() {
+  showUpdateStatus({...state.updates,running:true})
+  try {
+    const status=await api('updates/check',{})
+    showUpdateStatus(status)
+    toast('检查完成，写入 '+status.imported+' 道题目')
+  } catch(err) {
+    showUpdateStatus(await api('updates'))
+    throw err
+  }
+}
 async function route() {
   const seq=++routeId
   const key=location.hash.slice(1).split('/')[0]
@@ -386,7 +412,9 @@ async function route() {
     if (page==='bank'||page==='history') await renderList(changed)
     if (page==='model'||page==='web') settings(page==='model'?'model':'search')
     if (page==='integrations') await integrations(seq)
+    if (page==='updates') $main.innerHTML=updatesPage(state.updates,{escape:e,title,btn,switcher})
     if (page==='submissions') await showSync(seq)
+    if (!state.onboarded && seq===routeId && !$('#welcome').open) showSetup()
   } catch(err) {
     $main.innerHTML=`<div class="card failure">无法加载本地服务，${e(err.message)}${btn('reload','重试','refresh')}</div>`
   }
@@ -394,6 +422,11 @@ async function route() {
 async function act(action,v) {
   if (controller && ['example','recent','type','clear','solve','retry'].includes(action)) return toast('请先停止当前搜题')
   switch(action) {
+    case 'setup': return showSetup()
+    case 'pull-now': return pullNow()
+    case 'save-updates':
+      showUpdateStatus(await api('updates/config',{enabled:$('#pull-auto').checked,intervalHours:+$('#pull-hours').value}))
+      return toast('更新设置已保存')
     case 'enable-sync':
     case 'stop-sync':
     case 'flush':
@@ -465,7 +498,7 @@ document.addEventListener('click',async ev=>{
     return
   }
   const {act:action,value=''}=el.dataset
-  const busy=['models','test','save-config','save-question','pick-model','enable-sync','flush'].includes(action)
+  const busy=['models','test','save-config','save-question','pick-model','enable-sync','flush','pull-now','save-updates'].includes(action)
   if (busy) {el.disabled=true;el.classList.add('busy')}
   try { await act(action,value) }
   catch(err) {toast(err.message)}
@@ -487,12 +520,13 @@ document.addEventListener('input',({target:t})=>{
   if (t.id==='filter-models') document.querySelectorAll('#picker button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(t.value.toLowerCase()))
 })
 document.addEventListener('change',({target:t})=>{
+  if (t.id==='pull-auto') $('#pull-hours').disabled=!t.checked
   if (t.id==='use-web') draft.web=t.checked
   if (t.id==='provider') settings($('#settings').dataset.kind,t.value)
   if (t.id==='file') {importBank(t.files[0]).catch(err=>toast(err.message));t.value=''}
 })
 document.addEventListener('keydown',ev=>{
-  if ((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'&&$('#question')&&!dialog.open) {ev.preventDefault();solve()}
+  if ((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'&&$('#question')&&!dialog.open&&!$('#welcome').open) {ev.preventDefault();solve()}
   if (ev.key==='Escape') document.body.classList.remove('expanded')
 })
 addEventListener('hashchange',route)
@@ -501,6 +535,7 @@ setInterval(async ()=>{
   if (document.hidden||!state) return
   try {
     const fresh=await api('state',null,{signal:AbortSignal.timeout(4000)})
+    if ($('#pull-result')) showUpdateStatus(fresh.updates)
     if ($('#queue')) {
       const queue=await api('submissions')
       if ($('#queue')) $('#queue').innerHTML=queueView(queue)
