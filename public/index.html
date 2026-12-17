@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>题栈 · OCS Local AI</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside id="rail" aria-label="主菜单">
+    <a class="brand" href="#home"><img src="/logo.svg" width="39" height="39" alt=""><b>题栈</b><span>Local AI</span></a>
+    <nav id="nav"></nav>
+    <div id="service"></div>
+  </aside>
+  <button class="backdrop" data-act="menu" aria-label="关闭菜单"></button>
+  <div class="shell">
+    <header><button class="icon" id="menu" data-act="menu" aria-label="收起或展开菜单"></button>
+      <span class="divider"></span><div class="crumbs" id="crumbs"></div>
+      <button id="help" class="quiet" data-act="help"></button><span class="divider"></span>
+      <button id="theme" class="icon" data-act="theme" aria-label="切换深浅主题"></button>
+    </header>
+    <main id="main"><div class="loading" role="status">正在连接本地服务…</div></main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "ocs-local-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "题栈 · OCS 本地题库、模型与 MCP 服务",
+  "engines": { "node": ">=24.2.0" },
+  "scripts": {
+    "start": "node src/server.js",
+    "mcp": "node src/mcp.js",
+    "test": "node --test"
+  }
+}

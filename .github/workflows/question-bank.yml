@@ -1,0 +1,39 @@
+name: 题库自动审核
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bank-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: 题库自动审核
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the trusted base branch provides the reviewer and its imports.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 只读取 PR 合并结果的 Git 对象
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+      - name: 检查题库提交
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/review-bank.js
+      - name: 在主分支运行回归测试
+        if: github.event_name == 'push'
+        run: node --test

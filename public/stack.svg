@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="424" height="184" viewBox="0 0 424 184" fill="none">
+ <defs>
+  <linearGradient id="cover" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#b5d6ff"/><stop offset=".44" stop-color="#719eff"/><stop offset="1" stop-color="#3f67ff"/></linearGradient>
+  <linearGradient id="edge"><stop stop-color="#3156ec"/><stop offset=".35" stop-color="#799aff"/><stop offset=".49" stop-color="#436bfa"/><stop offset="1" stop-color="#2e51d9"/></linearGradient>
+  <linearGradient id="paper"><stop stop-color="#b6ceff"/><stop offset=".1" stop-color="#f5fcff"/><stop offset="1" stop-color="#d4e6ff"/></linearGradient>
+  <linearGradient id="glass" x1=".25" y1="0" x2=".65" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#b3cbff"/></linearGradient>
+  <linearGradient id="line"><stop stop-color="#85a7ff" stop-opacity="0"/><stop offset=".5" stop-color="#89abff" stop-opacity=".85"/><stop offset="1" stop-color="#7098ff" stop-opacity="0"/></linearGradient>
+  <filter id="blur" x="-50%" width="200%" y="-100%" height="300%"><feGaussianBlur stdDeviation="10"/></filter>
+  <path id="star" d="M0-12C1.7-4 3-2.5 10 0 3 2.2 1.7 4 0 12-1.7 4-3 2.2-10 0-3-2.5-1.7-4 0-12"/>
+  <g id="book">
+    <path d="m0 49 91-39q5-2 11 1l67 35 1 13q0 3-5 5l-91 42q-5 2-10-1L4 73Q-3 69 0 49" fill="url(#edge)"/>
+    <path d="m66 89 100-45v15L67 104q-4-6-1-15" fill="url(#paper)"/>
+    <path d="m66 96 98-44m-94 48 85-39" stroke="#90b1ef" stroke-opacity=".55" stroke-width=".8"/>
+    <path d="M5 45 96 5q5-2 11 1l61 32q7 4 0 8L75 89q-6 3-13-1L2 55q-6-6 3-10" fill="url(#cover)" stroke="#bcd5ff" stroke-width="1.3"/>
+    <path d="M4 54q-3 6 0 13l58 32q-2-6 1-11Z" fill="#5076ff"/>
+    <path d="m11 60 44 25" stroke="#a8c7ff" stroke-width="2" stroke-linecap="round"/>
+    <path d="m116 70 13-6v20l-7-1-6 7Z" fill="#ffb65e"/>
+  </g>
+ </defs>
+ <g stroke="url(#line)">
+  <path d="m0 91 127-55 249 126M19 160 334 19l92 46M51 177 394 21M96 4l294 154M2 115 247 3"/>
+  <ellipse cx="228" cy="97" rx="164" ry="45" transform="rotate(-15 228 97)" stroke-width="1.2"/>
+ </g>
+ <ellipse cx="233" cy="145" rx="88" ry="17" fill="#648cff" opacity=".4" filter="url(#blur)"/>
+ <use href="#book" x="144" y="53"/>
+ <g transform="translate(136 24) rotate(-6 85 55)">
+  <use href="#book"/>
+  <path d="M5 45 96 5q5-2 11 1l61 32q7 4 0 8L75 89q-6 3-13-1L2 55q-6-6 3-10Z" fill="url(#glass)" stroke="#fff" stroke-width="1.8"/>
+  <path d="m0 54 62 34q-3 8 1 15L4 71q-6-4-4-17" fill="#a4c1ff"/>
+  <path d="m16 46 54 29m-57-10 32 17" stroke="#eaf5ff" stroke-linecap="round" stroke-width="3"/>
+  <path d="m52 46 42-19 25 13-42 19Z" fill="#678cff" opacity=".9"/>
+  <path d="m66 46 27-12m-20 16 15-7" stroke="white" stroke-width="2.6" stroke-linecap="round"/>
+ </g>
+ <path d="M102 108q33 47 210 0" stroke="url(#line)" stroke-width="1.6"/>
+ <use href="#star" x="319" y="45" fill="#618dff"/>
+ <use href="#star" transform="translate(145 42) scale(.65)" fill="#84a8ff"/>
+ <use href="#star" transform="translate(349 88) scale(.7)" fill="#fff"/>
+ <circle cx="97" cy="79" r="5" fill="url(#cover)"/>
+ <circle cx="365" cy="67" r="4" fill="#9dbaff"/>
+ <circle cx="116" cy="121" r="3" fill="#fff"/>
+ <circle cx="275" cy="15" r="2.7" fill="#fff"/>
+</svg>
